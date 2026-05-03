@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hnefatafl</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+
+  :root {
+    --bg:        #0e0b07;
+    --panel:     #1a1410;
+    --border:    #5c3d1e;
+    --gold:      #c8922a;
+    --gold-lt:   #e8b84b;
+    --light-sq:  #d4a96a;
+    --dark-sq:   #8b5e2e;
+    --attacker:  #1a1a2e;
+    --defender:  #f5f0e8;
+    --king-col:  #c8922a;
+    --highlight: rgba(232,184,75,0.35);
+    --capture:   rgba(180,30,30,0.4);
+    --text:      #e8dcc8;
+    --muted:     #7a6a55;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Crimson Text', serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+    background-image: radial-gradient(ellipse at 50% 0%, #2a1a08 0%, transparent 70%);
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-weight: 900;
+    font-size: clamp(1.6rem, 4vw, 2.8rem);
+    letter-spacing: 0.18em;
+    color: var(--gold-lt);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    text-shadow: 0 0 40px rgba(200,146,42,0.4);
+  }
+
+  .subtitle {
+    font-style: italic;
+    color: var(--muted);
+    font-size: 1rem;
+    letter-spacing: 0.06em;
+    margin-bottom: 20px;
+  }
+
+  .layout {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 960px;
+  }
+
+  /* ── Board ── */
+  .board-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .col-labels, .row-label-col {
+    font-family: 'Cinzel', serif;
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .board-row-wrap {
+    display: flex;
+    align-items: center;
+  }
+
+  .row-label {
+    width: 22px;
+    text-align: right;
+    padding-right: 6px;
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
+
+  .col-labels {
+    display: flex;
+    padding-left: 22px;
+    margin-bottom: 4px;
+  }
+
+  .col-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    border: 2px solid var(--border);
+    box-shadow: 0 0 40px rgba(200,146,42,0.15), inset 0 0 20px rgba(0,0,0,0.4);
+  }
+
+  .cell {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.15s;
+  }
+
+  .cell.light { background: var(--light-sq); }
+  .cell.dark  { background: var(--dark-sq);  }
+
+  .cell.corner {
+    background: #3d2008;
+    box-shadow: inset 0 0 8px rgba(0,0,0,0.6);
+  }
+
+  .cell.throne {
+    background: #5c3010;
+    box-shadow: inset 0 0 6px rgba(0,0,0,0.5);
+  }
+
+  .cell.selected { background: rgba(232,184,75,0.5) !important; }
+  .cell.valid    { background: var(--highlight) !important; }
+  .cell.valid::after {
+    content: '';
+    position: absolute;
+    width: 28%;
+    height: 28%;
+    border-radius: 50%;
+    background: rgba(232,184,75,0.6);
+    pointer-events: none;
+  }
+
+  /* ── Pieces ── */
+  .piece {
+    width: 72%;
+    height: 72%;
+    border-radius: 50%;
+    pointer-events: none;
+    position: relative;
+    transition: transform 0.1s;
+  }
+
+  .piece-attacker {
+    background: radial-gradient(circle at 35% 30%, #3a3a5c, var(--attacker));
+    border: 1.5px solid #444466;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.7), inset 0 1px 2px rgba(255,255,255,0.08);
+  }
+
+  .piece-defender {
+    background: radial-gradient(circle at 35% 30%, #fffff0, var(--defender));
+    border: 1.5px solid #c8b89a;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.6);
+  }
+
+  .piece-king {
+    width: 76%;
+    height: 76%;
+    background: radial-gradient(circle at 35% 30%, #ffe87a, var(--king-col));
+    border: 2px solid #a06010;
+    box-shadow: 0 2px 10px rgba(200,146,42,0.7), inset 0 1px 3px rgba(255,255,200,0.5);
+  }
+
+  .piece-king::after {
+    content: '♛';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 0.7em;
+    color: #5c3000;
+    line-height: 1;
+  }
+
+  /* ── Side panel ── */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+    min-width: 200px;
+    max-width: 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .panel h2 {
+    font-family: 'Cinzel', serif;
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    color: var(--gold);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+
+  .status-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .status-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .status-value {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .turn-attacker { color: #8888cc; }
+  .turn-defender { color: #e8dcc8; }
+  .turn-winner   { color: var(--gold-lt); font-family: 'Cinzel', serif; }
+
+  .counts {
+    display: flex;
+    gap: 12px;
+  }
+
+  .count-box {
+    flex: 1;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 8px;
+    text-align: center;
+  }
+
+  .count-num {
+    font-family: 'Cinzel', serif;
+    font-size: 1.4rem;
+    color: var(--gold-lt);
+  }
+
+  .count-lbl {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .legend {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .legend-piece {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .lp-att { background: var(--attacker); border: 1px solid #555; }
+  .lp-def { background: var(--defender); border: 1px solid #aaa; }
+  .lp-king { background: var(--king-col); border: 1px solid #a06010; }
+
+  /* ── Buttons ── */
+  .btn {
+    font-family: 'Cinzel', serif;
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 10px 16px;
+    border: 1px solid var(--gold);
+    background: transparent;
+    color: var(--gold-lt);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: background 0.2s, color 0.2s;
+    width: 100%;
+  }
+
+  .btn:hover {
+    background: var(--gold);
+    color: #1a0e00;
+  }
+
+  /* ── Overlay ── */
+  #overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+
+  #overlay.show { display: flex; }
+
+  .overlay-box {
+    background: var(--panel);
+    border: 2px solid var(--gold);
+    padding: 40px 48px;
+    text-align: center;
+    max-width: 360px;
+  }
+
+  .overlay-box h2 {
+    font-family: 'Cinzel', serif;
+    font-size: 1.6rem;
+    color: var(--gold-lt);
+    margin-bottom: 8px;
+  }
+
+  .overlay-box p {
+    color: var(--muted);
+    font-style: italic;
+    margin-bottom: 24px;
+  }
+
+  #msg { min-height: 1.2em; font-style: italic; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<h1>Hnefatafl</h1>
+<p class="subtitle">The Viking Chess</p>
+
+<div class="layout">
+  <!-- Board -->
+  <div class="board-wrap">
+    <div class="col-labels" id="col-labels"></div>
+    <div id="board-rows"></div>
+  </div>
+
+  <!-- Panel -->
+  <div class="panel">
+    <h2>Game State</h2>
+
+    <div class="status-row">
+      <span class="status-label">Turn</span>
+      <span class="status-value" id="turn-display">Attacker</span>
+    </div>
+
+    <div class="status-row">
+      <span class="status-label">Move</span>
+      <span class="status-value" id="move-count">0</span>
+    </div>
+
+    <div class="counts">
+      <div class="count-box">
+        <div class="count-num" id="att-count">24</div>
+        <div class="count-lbl">Attackers</div>
+      </div>
+      <div class="count-box">
+        <div class="count-num" id="def-count">12</div>
+        <div class="count-lbl">Defenders</div>
+      </div>
+    </div>
+
+    <div id="msg"></div>
+
+    <button class="btn" onclick="newGame()">New Game</button>
+
+    <div class="legend">
+      <h2 style="margin-top:4px">Legend</h2>
+      <div class="legend-item"><div class="legend-piece lp-att"></div> Attacker (Black)</div>
+      <div class="legend-item"><div class="legend-piece lp-def"></div> Defender (White)</div>
+      <div class="legend-item"><div class="legend-piece lp-king"></div> King ♛</div>
+    </div>
+  </div>
+</div>
+
+<!-- Win overlay -->
+<div id="overlay">
+  <div class="overlay-box">
+    <h2 id="overlay-title">Game Over</h2>
+    <p id="overlay-msg"></p>
+    <button class="btn" onclick="newGame()">Play Again</button>
+  </div>
+</div>
+
+<script>
+const EMPTY=0, ATTACKER=1, DEFENDER=2, KING=3;
+const CORNERS = new Set(['0,0','0,10','10,0','10,10']);
+const CENTER  = '5,5';
+const BOARD_SIZE = 11;
+
+let state       = null;
+let selected    = null;
+let validMoves  = [];
+
+// ── Build static grid ──────────────────────────
+function buildGrid() {
+  const colLabels = document.getElementById('col-labels');
+  colLabels.innerHTML = '<div style="width:22px"></div>';
+  for (let c = 0; c < BOARD_SIZE; c++) {
+    const d = document.createElement('div');
+    d.className = 'col-label';
+    d.style.width = getCellSize() + 'px';
+    d.textContent = c;
+    colLabels.appendChild(d);
+  }
+
+  const wrap = document.getElementById('board-rows');
+  wrap.innerHTML = '';
+
+  const boardDiv = document.createElement('div');
+  boardDiv.id = 'board';
+  const sz = getCellSize();
+  boardDiv.style.width  = (sz * BOARD_SIZE) + 'px';
+  boardDiv.style.height = (sz * BOARD_SIZE) + 'px';
+
+  const rowWrap = document.createElement('div');
+
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    const rowDiv = document.createElement('div');
+    rowDiv.className = 'board-row-wrap';
+
+    const label = document.createElement('div');
+    label.className = 'row-label';
+    label.textContent = r;
+    rowDiv.appendChild(label);
+
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell ' + cellBase(r, c);
+      cell.style.width  = sz + 'px';
+      cell.style.height = sz + 'px';
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+      cell.addEventListener('click', onCellClick);
+      boardDiv.appendChild(cell);
+    }
+
+    rowDiv.appendChild(boardDiv.cloneNode(false));
+    rowWrap.appendChild(rowDiv);
+  }
+
+  // Rebuild properly: flat grid then row labels on side
+  const flatWrap = document.createElement('div');
+  flatWrap.style.display = 'flex';
+
+  const labelCol = document.createElement('div');
+  labelCol.style.display = 'flex';
+  labelCol.style.flexDirection = 'column';
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    const lbl = document.createElement('div');
+    lbl.className = 'row-label';
+    lbl.style.height = sz + 'px';
+    lbl.style.lineHeight = sz + 'px';
+    lbl.textContent = r;
+    labelCol.appendChild(lbl);
+  }
+
+  boardDiv.innerHTML = '';
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell ' + cellBase(r, c);
+      cell.style.width  = sz + 'px';
+      cell.style.height = sz + 'px';
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+      cell.addEventListener('click', onCellClick);
+      boardDiv.appendChild(cell);
+    }
+  }
+
+  flatWrap.appendChild(labelCol);
+  flatWrap.appendChild(boardDiv);
+  wrap.appendChild(flatWrap);
+}
+
+function getCellSize() {
+  const maxW = Math.min(window.innerWidth - 280, 580);
+  return Math.floor(maxW / BOARD_SIZE);
+}
+
+function cellBase(r, c) {
+  const key = r+','+c;
+  if (CORNERS.has(key)) return 'corner';
+  if (key === CENTER)   return 'throne';
+  return (r + c) % 2 === 0 ? 'light' : 'dark';
+}
+
+// ── Render board from state ────────────────────
+function renderBoard() {
+  if (!state) return;
+  const cells = document.querySelectorAll('.cell');
+  cells.forEach(cell => {
+    const r = +cell.dataset.r, c = +cell.dataset.c;
+    const piece = state.board[r][c];
+    cell.className = 'cell ' + cellBase(r, c);
+
+    if (selected && selected[0]===r && selected[1]===c)
+      cell.classList.add('selected');
+    if (validMoves.some(m => m[0]===r && m[1]===c))
+      cell.classList.add('valid');
+
+    cell.innerHTML = '';
+    if (piece !== EMPTY) {
+      const p = document.createElement('div');
+      p.className = 'piece ' + pieceClass(piece);
+      cell.appendChild(p);
+    }
+  });
+
+  // Update panel
+  const att = state.board.flat().filter(x=>x===ATTACKER).length;
+  const def = state.board.flat().filter(x=>x===DEFENDER).length;
+  document.getElementById('att-count').textContent = att;
+  document.getElementById('def-count').textContent = def;
+  document.getElementById('move-count').textContent = state.move_count;
+
+  const turnEl = document.getElementById('turn-display');
+  if (state.winner) {
+    turnEl.textContent = state.winner.charAt(0).toUpperCase() + state.winner.slice(1) + ' wins!';
+    turnEl.className = 'status-value turn-winner';
+    showOverlay(state.winner);
+  } else {
+    const t = state.current_player;
+    turnEl.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+    turnEl.className = 'status-value ' + (t === 'attacker' ? 'turn-attacker' : 'turn-defender');
+  }
+}
+
+function pieceClass(piece) {
+  if (piece === ATTACKER) return 'piece-attacker';
+  if (piece === DEFENDER) return 'piece-defender';
+  if (piece === KING)     return 'piece-king';
+  return '';
+}
+
+// ── Interaction ────────────────────────────────
+async function onCellClick(e) {
+  if (!state || state.winner) return;
+  const r = +e.currentTarget.dataset.r;
+  const c = +e.currentTarget.dataset.c;
+  const piece = state.board[r][c];
+  const side = piece === ATTACKER ? 'attacker'
+             : piece === KING || piece === DEFENDER ? 'defender' : null;
+
+  if (selected) {
+    const isValid = validMoves.some(m => m[0]===r && m[1]===c);
+    if (isValid) {
+      await applyMove(selected[0], selected[1], r, c);
+      selected = null; validMoves = [];
+      return;
+    }
+    selected = null; validMoves = [];
+  }
+
+  if (side === state.current_player) {
+    const res = await fetch('/api/moves', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({row: r, col: c})
+    });
+    const data = await res.json();
+    selected = [r, c];
+    validMoves = data.moves;
+    setMsg(validMoves.length ? `${validMoves.length} move(s) available` : 'No valid moves');
+  }
+
+  renderBoard();
+}
+
+async function applyMove(fr, fc, tr, tc) {
+  const res = await fetch('/api/move', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({from_row:fr, from_col:fc, to_row:tr, to_col:tc})
+  });
+  const data = await res.json();
+  if (data.error) { setMsg(data.error); return; }
+  state = data;
+  setMsg('');
+  renderBoard();
+}
+
+// ── Game control ───────────────────────────────
+async function newGame() {
+  document.getElementById('overlay').classList.remove('show');
+  selected = null; validMoves = [];
+  const res = await fetch('/api/new', {method:'POST'});
+  state = await res.json();
+  setMsg('');
+  renderBoard();
+}
+
+async function loadState() {
+  const res = await fetch('/api/state');
+  state = await res.json();
+  renderBoard();
+}
+
+function setMsg(txt) {
+  document.getElementById('msg').textContent = txt;
+}
+
+function showOverlay(winner) {
+  const msgs = {
+    defender: ['The King has escaped!', 'The defenders have prevailed. Victory to the White Army.'],
+    attacker: ['The King is captured!', 'The Black Army closes in. The throne falls.'],
+  };
+  document.getElementById('overlay-title').textContent = msgs[winner][0];
+  document.getElementById('overlay-msg').textContent   = msgs[winner][1];
+  document.getElementById('overlay').classList.add('show');
+}
+
+// ── Init ───────────────────────────────────────
+window.addEventListener('load', () => {
+  buildGrid();
+  loadState();
+});
+window.addEventListener('resize', () => {
+  buildGrid();
+  if (state) renderBoard();
+});
+</script>
+</body>
+</html>
